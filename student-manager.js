@@ -18,6 +18,19 @@ export const db = getFirestore(app);
 // CONFIGURAÇÃO DA SENHA DA PROFESSORA
 // ==========================================
 const SENHA_PROFESSORA = "ielts2026"; // <--- Altere aqui para a senha que você preferir!
+const TEACHER_AUTH_KEY = "ielts_teacher_mode_active";
+
+export function isTeacherModeAuthenticated() {
+    return localStorage.getItem(TEACHER_AUTH_KEY) === "true";
+}
+
+export function setTeacherModeAuthenticated(active) {
+    if (active) {
+        localStorage.setItem(TEACHER_AUTH_KEY, "true");
+    } else {
+        localStorage.removeItem(TEACHER_AUTH_KEY);
+    }
+}
 
 // Normaliza o nome ou e-mail da aluna para servir como ID seguro no Firestore
 export function getStudentKey() {
@@ -145,6 +158,15 @@ export function initStudentBar(onStudentChangeCallback) {
     // Preenche se já existir nome salvo
     inputEl.value = getRawStudentName();
 
+    function setTeacherPanelVisibility(open) {
+        teacherPanel.style.display = open ? 'block' : 'none';
+        teacherBtn.style.backgroundColor = open ? '#6B0F1A' : 'transparent';
+        teacherBtn.style.color = open ? 'white' : '#6B0F1A';
+        if (open) {
+            loadAllStudents();
+        }
+    }
+
     saveBtn.addEventListener('click', async () => {
         const val = inputEl.value.trim();
         if (!val) {
@@ -163,23 +185,31 @@ export function initStudentBar(onStudentChangeCallback) {
         }, 1500);
     });
 
-    // Abre ou fecha o Modo Professor mediante senha
+    // Abre ou fecha o Modo Professor mantendo a sessão autenticada entre abas
     teacherBtn.addEventListener('click', () => {
         const isVisible = teacherPanel.style.display === 'block';
-        
-        if (!isVisible) {
+
+        if (isVisible) {
+            setTeacherPanelVisibility(false);
+            return;
+        }
+
+        if (!isTeacherModeAuthenticated()) {
             const senhaDigitada = prompt("Área restrita. Digite a senha de professora:");
             if (senhaDigitada !== SENHA_PROFESSORA) {
                 if (senhaDigitada !== null) alert("Senha incorreta!");
                 return;
             }
+            setTeacherModeAuthenticated(true);
         }
 
-        teacherPanel.style.display = isVisible ? 'none' : 'block';
-        teacherBtn.style.backgroundColor = isVisible ? 'transparent' : '#6B0F1A';
-        teacherBtn.style.color = isVisible ? '#6B0F1A' : 'white';
-        if (!isVisible) loadAllStudents();
+        setTeacherPanelVisibility(true);
     });
+
+    // Se a senha já foi validada anteriormente, mantém o Modo Professor ativo ao trocar de aba
+    if (isTeacherModeAuthenticated()) {
+        setTeacherPanelVisibility(true);
+    }
 
     async function loadAllStudents() {
         selectEl.innerHTML = '<option value="">Buscando alunas...</option>';
